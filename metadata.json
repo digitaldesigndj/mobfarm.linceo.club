@@ -1,0 +1,6 @@
+{
+  "name": "Clockwork Forge",
+  "description": "Interactive 3D Minecraft datapack builder that generates a working mob farming clock tower with automated ImpulseSV item sorting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
