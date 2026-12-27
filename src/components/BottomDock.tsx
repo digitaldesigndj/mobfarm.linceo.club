@@ -17,15 +17,8 @@ interface BottomDockProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   shiftLeft?: boolean;
+  isIron?: boolean;
 }
-
-const CAMERA_PRESETS: Array<{ id: CameraPresetId; label: string }> = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'sorter', label: 'Sorter' },
-  { id: 'clock', label: 'Clock' },
-  { id: 'spawn', label: 'Spawns' },
-  { id: 'top', label: 'Top' },
-];
 
 export function BottomDock({
   maxY,
@@ -43,7 +36,15 @@ export function BottomDock({
   collapsed,
   onToggleCollapse,
   shiftLeft = false,
+  isIron = false,
 }: BottomDockProps) {
+  const cameraPresets: Array<{ id: CameraPresetId; label: string }> = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'sorter', label: 'Sorter' },
+    { id: 'clock', label: 'Clock' },
+    { id: 'spawn', label: isIron ? 'Pods' : 'Spawns' },
+    { id: 'top', label: 'Top' },
+  ];
   return (
     <div
       className={`fixed bottom-4 z-10 flex flex-col items-center transition-transform duration-200 ease-out pointer-events-none ${
@@ -84,7 +85,7 @@ export function BottomDock({
 
           {/* Camera Presets */}
           <div className="flex items-center gap-1 p-0.5 bg-[#0b0f16] rounded-md border border-white/8">
-            {CAMERA_PRESETS.map((preset) => (
+            {cameraPresets.map((preset) => (
               <button
                 key={preset.id}
                 type="button"

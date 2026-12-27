@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 import {
+  IRON_FARM_DEFAULT_DROPS,
   MOB_DROP_CATALOG,
+  MOB_FARM_DEFAULT_DROPS,
   type OverflowMode,
   type TowerBlueprint,
   type TowerConfig,
@@ -53,6 +55,24 @@ export function SorterPanel({ config, blueprint, onChange, onFocusSorter }: Sort
           className="text-xs text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer pt-0.5"
         >
           View in 3D
+        </button>
+      </div>
+
+      {/* Quick Presets */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onChange({ selectedDrops: MOB_FARM_DEFAULT_DROPS })}
+          className="flex-1 h-8 text-xs font-medium rounded-md border border-white/10 text-slate-300 hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          Mob Drops Preset
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange({ selectedDrops: IRON_FARM_DEFAULT_DROPS })}
+          className="flex-1 h-8 text-xs font-medium rounded-md border border-white/10 text-slate-300 hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          Iron Farm Preset
         </button>
       </div>
 

@@ -1,5 +1,7 @@
 export type McVersionId = '1.21.4' | '1.21.1' | '1.20.6' | '1.20.4';
 
+export type FarmType = 'mob_farm' | 'iron_farm';
+
 export type ArchitectureStyleId = 'brass_deepslate' | 'gothic_stone' | 'sandstone_copper';
 
 export type KillMode = 'auto_campfire' | 'manual_xp' | 'dual_magma';
@@ -49,7 +51,30 @@ export const MOB_DROP_CATALOG: MobDropItem[] = [
   { id: 'glass_bottle', mcId: 'minecraft:glass_bottle', name: 'Glass Bottles', mobSource: 'Witch', stackSize: 64, color: '#9cd2e3', defaultSelected: false },
   { id: 'sugar', mcId: 'minecraft:sugar', name: 'Sugar', mobSource: 'Witch', stackSize: 64, color: '#f0efe9', defaultSelected: false },
   { id: 'stick', mcId: 'minecraft:stick', name: 'Sticks', mobSource: 'Witch', stackSize: 64, color: '#6b4e31', defaultSelected: false },
-  { id: 'iron_ingot', mcId: 'minecraft:iron_ingot', name: 'Iron Ingots', mobSource: 'Zombie (rare)', stackSize: 64, color: '#d1d5db', defaultSelected: false },
+  { id: 'iron_ingot', mcId: 'minecraft:iron_ingot', name: 'Iron Ingots', mobSource: 'Iron Golem / Zombie', stackSize: 64, color: '#d1d5db', defaultSelected: false },
+  { id: 'poppy', mcId: 'minecraft:poppy', name: 'Poppies', mobSource: 'Iron Golem', stackSize: 64, color: '#dc2626', defaultSelected: false },
+  { id: 'iron_nugget', mcId: 'minecraft:iron_nugget', name: 'Iron Nuggets', mobSource: 'Overflow / Smelt', stackSize: 64, color: '#9ca3af', defaultSelected: false },
+  { id: 'bone_meal', mcId: 'minecraft:bone_meal', name: 'Bone Meal', mobSource: 'Poppy Composter', stackSize: 64, color: '#f3f1e7', defaultSelected: false },
+];
+
+export const MOB_FARM_DEFAULT_DROPS = [
+  'gunpowder',
+  'bone',
+  'rotten_flesh',
+  'string',
+  'arrow',
+  'spider_eye',
+  'ender_pearl',
+  'redstone',
+];
+
+export const IRON_FARM_DEFAULT_DROPS = [
+  'iron_ingot',
+  'poppy',
+  'string',
+  'iron_nugget',
+  'bone_meal',
+  'redstone',
 ];
 
 export interface MaterialPalette {
@@ -145,10 +170,11 @@ export const MATERIAL_PALETTES: Record<ArchitectureStyleId, MaterialPalette> = {
 };
 
 export interface TowerConfig {
+  farmType: FarmType;
   namespace: string;
   mcVersion: McVersionId;
   style: ArchitectureStyleId;
-  spawnFloors: number;        // 1 to 4
+  spawnFloors: number;        // 1 to 4 (mob spawn tiers OR iron golem villager pods)
   flushIntervalSec: number;   // 10 to 60
   killMode: KillMode;
   clockMode: ClockMode;
@@ -156,11 +182,14 @@ export interface TowerConfig {
   chimeEnabled: boolean;
   antiSpiderSlabs: boolean;
   tintedGlassBand: boolean;
+  summonIronEntities: boolean; // Auto-summon villagers + named scare zombie in pods
+  nightSleepReset: boolean;    // Briefly close zombie sightline shutter at night so villagers sleep
   selectedDrops: string[];    // 4 to 10 drop IDs from MOB_DROP_CATALOG
   fillerName: string;         // Name for filter filler sticks
 }
 
 export const DEFAULT_TOWER_CONFIG: TowerConfig = {
+  farmType: 'mob_farm',
   namespace: 'clocktower_farm',
   mcVersion: '1.21.4',
   style: 'brass_deepslate',
@@ -172,16 +201,9 @@ export const DEFAULT_TOWER_CONFIG: TowerConfig = {
   chimeEnabled: true,
   antiSpiderSlabs: true,
   tintedGlassBand: true,
-  selectedDrops: [
-    'gunpowder',
-    'bone',
-    'rotten_flesh',
-    'string',
-    'arrow',
-    'spider_eye',
-    'ender_pearl',
-    'redstone',
-  ],
+  summonIronEntities: true,
+  nightSleepReset: true,
+  selectedDrops: MOB_FARM_DEFAULT_DROPS,
   fillerName: 'CF_Filter',
 };
 
@@ -217,10 +239,11 @@ export interface BlueprintEntity {
   x: number;
   y: number;
   z: number;
-  type: 'glow_item_frame' | 'hopper_minecart' | 'marker';
+  type: 'glow_item_frame' | 'hopper_minecart' | 'marker' | 'villager' | 'zombie';
   facing?: number; // 2=N, 3=S, 4=W, 5=E
   itemMcId?: string;
   tag?: string;
+  customName?: string;
 }
 
 export interface SorterLaneInfo {
@@ -243,10 +266,12 @@ export interface ClockHandCoord {
 }
 
 export interface TowerBlueprint {
+  farmType: FarmType;
   blocks: BlueprintBlock[];
   entities: BlueprintEntity[];
   sorterLanes: SorterLaneInfo[];
   flushWaterCoords: Array<{ x: number; y: number; z: number }>;
+  ironShutterCoords: Array<{ x: number; y: number; z: number }>;
   dispenserCoords: Array<{ x: number; y: number; z: number; facing: string }>;
   clockCenters: Array<{ face: 'north' | 'south' | 'east' | 'west'; x: number; y: number; z: number }>;
   bounds: {

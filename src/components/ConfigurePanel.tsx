@@ -1,6 +1,7 @@
 import {
   type ArchitectureStyleId,
   type ClockMode,
+  type FarmType,
   type KillMode,
   MATERIAL_PALETTES,
   MC_VERSIONS,
@@ -14,6 +15,7 @@ interface ConfigurePanelProps {
   config: TowerConfig;
   blueprint: TowerBlueprint;
   onChange: (patch: Partial<TowerConfig>) => void;
+  onFarmTypeChange: (farmType: FarmType) => void;
   onReset: () => void;
 }
 
@@ -31,7 +33,9 @@ const CLOCK_MODES: Array<{ id: ClockMode; label: string }> = [
   { id: 'static', label: 'Static Hands' },
 ];
 
-export function ConfigurePanel({ config, blueprint, onChange, onReset }: ConfigurePanelProps) {
+export function ConfigurePanel({ config, blueprint, onChange, onFarmTypeChange, onReset }: ConfigurePanelProps) {
+  const isIron = config.farmType === 'iron_farm';
+
   return (
     <aside
       aria-label="Tower configuration"
@@ -56,8 +60,38 @@ export function ConfigurePanel({ config, blueprint, onChange, onReset }: Configu
         </button>
       </div>
 
+      {/* Farm Mode Selector */}
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-medium text-slate-200">Farm Type</h3>
+        <div className="grid grid-cols-2 gap-1 p-1 bg-[#0b0f16] rounded-md border border-white/8">
+          <button
+            type="button"
+            onClick={() => onFarmTypeChange('mob_farm')}
+            className={`h-8 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+              !isIron ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'
+            }`}
+          >
+            Mob Farm
+          </button>
+          <button
+            type="button"
+            onClick={() => onFarmTypeChange('iron_farm')}
+            className={`h-8 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+              isIron ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'
+            }`}
+          >
+            Iron Farm
+          </button>
+        </div>
+        <p className="text-[11px] text-slate-400">
+          {isIron
+            ? 'Villager scare pods with beds, workstations, zombie alcove, and suspended lava blade kill shaft.'
+            : 'Light-tight multi-tier spawning platforms with clock-synced water flush channels.'}
+        </p>
+      </section>
+
       {/* Identity & Version */}
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 border-t border-white/8 pt-5">
         <h3 className="text-sm font-medium text-slate-200">Datapack Target</h3>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
@@ -124,15 +158,24 @@ export function ConfigurePanel({ config, blueprint, onChange, onReset }: Configu
         </div>
       </section>
 
-      {/* Spawning Chamber Parameters */}
+      {/* Spawning Chamber / Iron Pod Parameters */}
       <section className="flex flex-col gap-4 border-t border-white/8 pt-5">
-        <h3 className="text-sm font-medium text-slate-200">Spawning Tower</h3>
+        <h3 className="text-sm font-medium text-slate-200">
+          {isIron ? 'Iron Golem Pods' : 'Spawning Tower'}
+        </h3>
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400">Spawning Tiers</span>
+            <span className="text-slate-400">{isIron ? 'Villager Pods' : 'Spawning Tiers'}</span>
             <span className="font-mono tabular-nums text-slate-200">
-              {config.spawnFloors} {config.spawnFloors === 1 ? 'floor' : 'floors'}
+              {config.spawnFloors}{' '}
+              {isIron
+                ? config.spawnFloors === 1
+                  ? 'pod'
+                  : 'pods'
+                : config.spawnFloors === 1
+                  ? 'floor'
+                  : 'floors'}
             </span>
           </div>
           <div className="grid grid-cols-4 gap-1 p-1 bg-[#0b0f16] rounded-md border border-white/8">
@@ -153,64 +196,97 @@ export function ConfigurePanel({ config, blueprint, onChange, onReset }: Configu
           </div>
         </div>
 
-        <label className="flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400">Water Flush Interval</span>
-            <span className="font-mono tabular-nums text-slate-200">{config.flushIntervalSec}s</span>
+        {isIron ? (
+          <div className="flex flex-col gap-2.5 pt-1">
+            <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
+              <span>Auto-summon villagers & zombie</span>
+              <input
+                type="checkbox"
+                checked={config.summonIronEntities}
+                onChange={(e) => onChange({ summonIronEntities: e.target.checked })}
+                className="w-4 h-4 accent-amber-500 cursor-pointer"
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
+              <span>Night sleep-reset shutter</span>
+              <input
+                type="checkbox"
+                checked={config.nightSleepReset}
+                onChange={(e) => onChange({ nightSleepReset: e.target.checked })}
+                className="w-4 h-4 accent-amber-500 cursor-pointer"
+              />
+            </label>
           </div>
-          <input
-            type="range"
-            min={10}
-            max={60}
-            step={5}
-            value={config.flushIntervalSec}
-            onChange={(e) => onChange({ flushIntervalSec: Number(e.target.value) })}
-            className="cf-slider w-full"
-          />
-        </label>
+        ) : (
+          <>
+            <label className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">Water Flush Interval</span>
+                <span className="font-mono tabular-nums text-slate-200">{config.flushIntervalSec}s</span>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={60}
+                step={5}
+                value={config.flushIntervalSec}
+                onChange={(e) => onChange({ flushIntervalSec: Number(e.target.value) })}
+                className="cf-slider w-full"
+              />
+            </label>
 
-        <div className="flex flex-col gap-2.5 pt-1">
-          <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
-            <span>Anti-spider carpet grid</span>
-            <input
-              type="checkbox"
-              checked={config.antiSpiderSlabs}
-              onChange={(e) => onChange({ antiSpiderSlabs: e.target.checked })}
-              className="w-4 h-4 accent-amber-500 cursor-pointer"
-            />
-          </label>
-          <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
-            <span>Tinted glass inspection band</span>
-            <input
-              type="checkbox"
-              checked={config.tintedGlassBand}
-              onChange={(e) => onChange({ tintedGlassBand: e.target.checked })}
-              className="w-4 h-4 accent-amber-500 cursor-pointer"
-            />
-          </label>
-        </div>
+            <div className="flex flex-col gap-2.5 pt-1">
+              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
+                <span>Anti-spider carpet grid</span>
+                <input
+                  type="checkbox"
+                  checked={config.antiSpiderSlabs}
+                  onChange={(e) => onChange({ antiSpiderSlabs: e.target.checked })}
+                  className="w-4 h-4 accent-amber-500 cursor-pointer"
+                />
+              </label>
+              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
+                <span>Tinted glass inspection band</span>
+                <input
+                  type="checkbox"
+                  checked={config.tintedGlassBand}
+                  onChange={(e) => onChange({ tintedGlassBand: e.target.checked })}
+                  className="w-4 h-4 accent-amber-500 cursor-pointer"
+                />
+              </label>
+            </div>
+          </>
+        )}
       </section>
 
       {/* Kill Chamber & Clockwork */}
       <section className="flex flex-col gap-4 border-t border-white/8 pt-5">
-        <h3 className="text-sm font-medium text-slate-200">Kill Chamber & Clockwork</h3>
-        <div className="flex flex-col gap-2">
-          {KILL_MODES.map((km) => (
-            <button
-              key={km.id}
-              type="button"
-              onClick={() => onChange({ killMode: km.id })}
-              className={`w-full text-left px-3 py-2.5 rounded-md border transition-colors cursor-pointer ${
-                config.killMode === km.id
-                  ? 'bg-amber-500/12 border-amber-500/60 text-slate-100'
-                  : 'bg-white/[0.02] border-white/8 text-slate-300 hover:bg-white/[0.05]'
-              }`}
-            >
-              <div className="text-xs font-medium">{km.label}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">{km.desc}</div>
-            </button>
-          ))}
-        </div>
+        <h3 className="text-sm font-medium text-slate-200">
+          {isIron ? 'Clockwork' : 'Kill Chamber & Clockwork'}
+        </h3>
+        {!isIron ? (
+          <div className="flex flex-col gap-2">
+            {KILL_MODES.map((km) => (
+              <button
+                key={km.id}
+                type="button"
+                onClick={() => onChange({ killMode: km.id })}
+                className={`w-full text-left px-3 py-2.5 rounded-md border transition-colors cursor-pointer ${
+                  config.killMode === km.id
+                    ? 'bg-amber-500/12 border-amber-500/60 text-slate-100'
+                    : 'bg-white/[0.02] border-white/8 text-slate-300 hover:bg-white/[0.05]'
+                }`}
+              >
+                <div className="text-xs font-medium">{km.label}</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">{km.desc}</div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Golem kill chamber uses a suspended lava blade above 4 collection hoppers so iron ingots and poppies never burn.
+          </p>
+        )}
 
         <div className="flex flex-col gap-2">
           <span className="text-xs text-slate-400">Clock Hand Sync</span>
@@ -233,7 +309,7 @@ export function ConfigurePanel({ config, blueprint, onChange, onReset }: Configu
         </div>
 
         <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer select-none">
-          <span>Belfry bell chime on flush</span>
+          <span>Belfry bell chime on hour</span>
           <input
             type="checkbox"
             checked={config.chimeEnabled}
@@ -272,7 +348,7 @@ export function ConfigurePanel({ config, blueprint, onChange, onReset }: Configu
             <dd className="font-mono tabular-nums text-slate-100">{blueprint.stats.chestCount}</dd>
           </div>
           <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
-            <dt className="text-slate-400">Est. Drops</dt>
+            <dt className="text-slate-400">{isIron ? 'Est. Iron' : 'Est. Drops'}</dt>
             <dd className="font-mono tabular-nums text-amber-400">
               ~{blueprint.stats.estimatedRatesPerHour.toLocaleString()}/hr
             </dd>

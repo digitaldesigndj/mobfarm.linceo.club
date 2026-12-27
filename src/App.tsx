@@ -9,7 +9,10 @@ import { buildTowerBlueprint } from './lib/towerBlueprint';
 import {
   type CameraPresetId,
   DEFAULT_TOWER_CONFIG,
+  type FarmType,
+  IRON_FARM_DEFAULT_DROPS,
   MATERIAL_PALETTES,
+  MOB_FARM_DEFAULT_DROPS,
   type TowerConfig,
   type ViewTab,
 } from './lib/towerTypes';
@@ -101,6 +104,31 @@ export default function App() {
     setConfig((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const handleFarmTypeChange = useCallback(
+    (farmType: FarmType) => {
+      setConfig((prev) => {
+        if (prev.farmType === farmType) return prev;
+        return {
+          ...prev,
+          farmType,
+          selectedDrops: farmType === 'iron_farm' ? IRON_FARM_DEFAULT_DROPS : MOB_FARM_DEFAULT_DROPS,
+          namespace:
+            prev.namespace === 'clocktower_farm' && farmType === 'iron_farm'
+              ? 'iron_clocktower'
+              : prev.namespace === 'iron_clocktower' && farmType === 'mob_farm'
+                ? 'clocktower_farm'
+                : prev.namespace,
+        };
+      });
+      showToast(
+        farmType === 'iron_farm'
+          ? 'Switched to Iron Golem Clock Tower Farm'
+          : 'Switched to Mob Farming Clock Tower',
+      );
+    },
+    [showToast],
+  );
+
   const resetConfig = useCallback(() => {
     setConfig(DEFAULT_TOWER_CONFIG);
     setCutawayFront(false);
@@ -117,8 +145,12 @@ export default function App() {
     if (config.chimeEnabled) {
       playBellChime();
     }
-    showToast('Triggered water flush pulse across spawning tiers');
-  }, [config.chimeEnabled, showToast]);
+    showToast(
+      config.farmType === 'iron_farm'
+        ? 'Triggered golem water sweep pulse'
+        : 'Triggered water flush pulse across spawning tiers',
+    );
+  }, [config.chimeEnabled, config.farmType, showToast]);
 
   const handleDownload = useCallback(async () => {
     setDownloading(true);
@@ -141,6 +173,7 @@ export default function App() {
 
   const paletteName = MATERIAL_PALETTES[config.style].name;
   const sideOpen = activeTab === 'configure' || activeTab === 'sorter';
+  const isIron = config.farmType === 'iron_farm';
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#0f131a] text-slate-100 select-none">
@@ -203,22 +236,48 @@ export default function App() {
           cameraPreset={cameraPreset}
         />
 
-        {/* Quiet Top-Left Unboxed Metadata Readout */}
+        {/* Quiet Top-Left Unboxed Metadata Readout + Farm Type Switch */}
         {activeTab !== 'files' && (
-          <div className="fixed top-[76px] left-6 z-10 pointer-events-none flex flex-col gap-1 max-w-md">
-            <h1 className="font-display text-xl font-semibold tracking-tight text-slate-100 drop-shadow-sm">
-              Mob Farming Clock Tower
-            </h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300/90 font-mono tabular-nums">
-              <span>{paletteName}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {blueprint.bounds.width}×{blueprint.bounds.depth}×{blueprint.bounds.height}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{blueprint.stats.totalBlocks.toLocaleString()} blocks</span>
-              <span aria-hidden="true">·</span>
-              <span>{blueprint.stats.sorterLanes} lanes</span>
+          <div className="fixed top-[76px] left-6 z-10 flex flex-col gap-2 max-w-md pointer-events-none">
+            <div>
+              <h1 className="font-display text-xl font-semibold tracking-tight text-slate-100 drop-shadow-sm">
+                {isIron ? 'Iron Golem Clock Tower' : 'Mob Farming Clock Tower'}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300/90 font-mono tabular-nums mt-0.5">
+                <span>{paletteName}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {blueprint.bounds.width}×{blueprint.bounds.depth}×{blueprint.bounds.height}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{blueprint.stats.totalBlocks.toLocaleString()} blocks</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {isIron
+                    ? `~${blueprint.stats.estimatedRatesPerHour.toLocaleString()} iron/hr`
+                    : `${blueprint.stats.sorterLanes} lanes`}
+                </span>
+              </div>
+            </div>
+            <div className="pointer-events-auto inline-flex items-center gap-1 p-0.5 w-fit rounded-md bg-[#121721]/92 border border-white/10">
+              <button
+                type="button"
+                onClick={() => handleFarmTypeChange('mob_farm')}
+                className={`h-7 px-3 text-[11px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                  !isIron ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Mob Farm
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFarmTypeChange('iron_farm')}
+                className={`h-7 px-3 text-[11px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                  isIron ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Iron Farm
+              </button>
             </div>
           </div>
         )}
@@ -242,6 +301,7 @@ export default function App() {
           collapsed={dockCollapsed}
           onToggleCollapse={() => setDockCollapsed((c) => !c)}
           shiftLeft={sideOpen}
+          isIron={isIron}
         />
       )}
 
@@ -251,6 +311,7 @@ export default function App() {
           config={config}
           blueprint={blueprint}
           onChange={updateConfig}
+          onFarmTypeChange={handleFarmTypeChange}
           onReset={resetConfig}
         />
       )}

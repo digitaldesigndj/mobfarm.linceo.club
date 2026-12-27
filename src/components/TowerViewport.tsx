@@ -402,6 +402,31 @@ export function TowerViewport({
         frameGroup.add(icon);
       }
 
+      // Render recognizable voxel villagers and scare zombies inside Iron Farm pods
+      const bodyGeo = new THREE.BoxGeometry(0.46, 0.72, 0.34);
+      const headGeo = new THREE.BoxGeometry(0.42, 0.44, 0.42);
+      const villagerRobeMat = new THREE.MeshStandardMaterial({ color: 0x6e472b, roughness: 0.85 });
+      const villagerSkinMat = new THREE.MeshStandardMaterial({ color: 0xc29372, roughness: 0.82 });
+      const zombieShirtMat = new THREE.MeshStandardMaterial({ color: 0x268c8c, roughness: 0.82 });
+      const zombieSkinMat = new THREE.MeshStandardMaterial({ color: 0x4b7a3f, roughness: 0.84 });
+
+      for (const ent of bp.entities) {
+        if (ent.y > maxY) continue;
+        if (ent.type === 'villager') {
+          const robe = new THREE.Mesh(bodyGeo, villagerRobeMat);
+          robe.position.set(ent.x, ent.y - 0.14, ent.z);
+          const head = new THREE.Mesh(headGeo, villagerSkinMat);
+          head.position.set(ent.x, ent.y + 0.42, ent.z);
+          frameGroup.add(robe, head);
+        } else if (ent.type === 'zombie') {
+          const shirt = new THREE.Mesh(bodyGeo, zombieShirtMat);
+          shirt.position.set(ent.x, ent.y - 0.14, ent.z);
+          const head = new THREE.Mesh(headGeo, zombieSkinMat);
+          head.position.set(ent.x, ent.y + 0.42, ent.z);
+          frameGroup.add(shirt, head);
+        }
+      }
+
       // Animated mob-drop cubes moving down chute -> sorter bus
       const lanes = bp.sorterLanes.filter((l) => !l.isOverflow);
       for (let i = 0; i < Math.max(8, lanes.length * 2); i++) {

@@ -193,11 +193,14 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
   const flushTicks = Math.max(100, Math.round(config.flushIntervalSec * 20));
   const files: DatapackFile[] = [];
 
+  const isIron = config.farmType === 'iron_farm';
+  const farmLabel = isIron ? 'Iron Golem Clock Tower Farm' : 'Mob Farming Clock Tower';
+
   // 1. pack.mcmeta
   const packMcmeta = {
     pack: {
       pack_format: ver.packFormat,
-      description: `Clockwork Forge · ${palette.name} Mob Farming Clock Tower (${blueprint.stats.sorterLanes} sorter lanes)`,
+      description: `Clockwork Forge · ${palette.name} ${farmLabel} (${blueprint.stats.sorterLanes} sorter lanes)`,
     },
   };
   files.push({
@@ -235,7 +238,7 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
     `scoreboard objectives add cf_state dummy`,
     `scoreboard objectives add cf_timer dummy`,
     `scoreboard objectives add cf_time dummy`,
-    `tellraw @a [{"text":"\\n[Clockwork Forge] ","color":"gold","bold":true},{"text":"Mob Farming Clock Tower loaded. ","color":"gray"},{"text":"[Build Here]","color":"green","bold":true,"clickEvent":{"action":"run_command","value":"/function ${ns}:build"},"hoverEvent":{"action":"show_text","contents":"Construct tower at your current position"}},{"text":"  "},{"text":"[Info]","color":"aqua","clickEvent":{"action":"run_command","value":"/function ${ns}:info"}},{"text":"  "},{"text":"[Undo]","color":"red","clickEvent":{"action":"run_command","value":"/function ${ns}:undo"}}]`,
+    `tellraw @a [{"text":"\\n[Clockwork Forge] ","color":"gold","bold":true},{"text":"${farmLabel} loaded. ","color":"gray"},{"text":"[Build Here]","color":"green","bold":true,"clickEvent":{"action":"run_command","value":"/function ${ns}:build"},"hoverEvent":{"action":"show_text","contents":"Construct tower at your current position"}},{"text":"  "},{"text":"[Info]","color":"aqua","clickEvent":{"action":"run_command","value":"/function ${ns}:info"}},{"text":"  "},{"text":"[Undo]","color":"red","clickEvent":{"action":"run_command","value":"/function ${ns}:undo"}}]`,
   ];
   files.push({
     path: `data/${ns}/${fnFolder}/load.mcfunction`,
@@ -247,7 +250,7 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
   // 5. build.mcfunction
   const { minX, minY, minZ, maxX, maxY, maxZ } = blueprint.bounds;
   const buildLines = [
-    `# Clockwork Forge — Mob Farming Clock Tower (${palette.name})`,
+    `# Clockwork Forge — ${farmLabel} (${palette.name})`,
     `# Footprint: ${blueprint.bounds.width}x${blueprint.bounds.depth} | Height: ${blueprint.bounds.height} | Sorter Lanes: ${blueprint.stats.sorterLanes}`,
     `kill @e[type=minecraft:marker,tag=${ns}_anchor]`,
     `summon minecraft:marker ~ ~ ~ {Tags:["${ns}_anchor"]}`,
@@ -287,7 +290,7 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
     });
   });
 
-  // 7. build_entities.mcfunction (glowing item frames with target drops + minecarts)
+  // 7. build_entities.mcfunction (glowing item frames, villagers, named scare zombie, minecarts)
   const entityLines: string[] = [
     `# Glowing Item Frames displaying automated sorter lanes`,
   ];
@@ -306,39 +309,86 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
       entityLines.push(
         `summon minecraft:hopper_minecart ~${ent.x} ~${ent.y} ~${ent.z} {Tags:["${ns}_entity"]}`,
       );
+    } else if (ent.type === 'villager') {
+      entityLines.push(
+        `summon minecraft:villager ~${ent.x} ~${ent.y} ~${ent.z} {PersistenceRequired:1b,Tags:["${ns}_entity","${ns}_villager"],VillagerData:{profession:"minecraft:armorer",level:2,type:"minecraft:plains"}}`,
+      );
+    } else if (ent.type === 'zombie') {
+      const zName = (ent.customName ?? 'Scarecrow').replace(/["'\\]/g, '');
+      entityLines.push(
+        `summon minecraft:zombie ~${ent.x} ~${ent.y} ~${ent.z} {PersistenceRequired:1b,CanPickUpLoot:0b,Silent:1b,Tags:["${ns}_entity","${ns}_zombie"],CustomName:'{"text":"${zName}"}',CustomNameVisible:0b}`,
+      );
     }
   }
   files.push({
     path: `data/${ns}/${fnFolder}/build_entities.mcfunction`,
     content: entityLines.join('\n') + '\n',
     language: 'mcfunction',
-    summary: `Spawns ${blueprint.entities.length} item frames and collection entities`,
+    summary: `Spawns ${blueprint.entities.length} item frames${isIron ? ', villagers, zombie,' : ''} and collection entities`,
   });
 
   // 8. tick.mcfunction
   const tickLines = [
     `execute unless score #built cf_state matches 1 run return 0`,
     `execute unless score #active cf_state matches 1 run return 0`,
-    `# Periodic water-flush cycle + bell chime`,
-    `scoreboard players add #tick_timer cf_timer 1`,
-    `execute if score #tick_timer cf_timer matches ${flushTicks}.. at @e[type=minecraft:marker,tag=${ns}_anchor,limit=1] run function ${ns}:flush_cycle`,
   ];
+  if (!isIron) {
+    tickLines.push(
+      `# Periodic water-flush cycle + bell chime`,
+      `scoreboard players add #tick_timer cf_timer 1`,
+      `execute if score #tick_timer cf_timer matches ${flushTicks}.. at @e[type=minecraft:marker,tag=${ns}_anchor,limit=1] run function ${ns}:flush_cycle`,
+    );
+  }
+  if (config.clockMode === 'live_daytime' || (isIron && config.nightSleepReset)) {
+    tickLines.push(
+      `execute store result score #current cf_time run time query daytime`,
+    );
+  }
   if (config.clockMode === 'live_daytime') {
     tickLines.push(
       `# Sync clock hands to world daytime`,
-      `execute store result score #current cf_time run time query daytime`,
       `scoreboard players operation #hour cf_time = #current cf_time`,
       `scoreboard players set #div cf_time 3000`,
       `scoreboard players operation #hour cf_time /= #div cf_time`,
       `execute unless score #hour cf_time = #hour_prev cf_time at @e[type=minecraft:marker,tag=${ns}_anchor,limit=1] run function ${ns}:clock_update`,
     );
   }
+  if (isIron && config.nightSleepReset && blueprint.ironShutterCoords.length > 0) {
+    tickLines.push(
+      `# Brief night sightline break so villagers sleep 1s & reset Iron Golem spawn timer`,
+      `execute if score #current cf_time matches 12550 at @e[type=minecraft:marker,tag=${ns}_anchor,limit=1] run function ${ns}:iron_sleep_close`,
+      `execute if score #current cf_time matches 12720 at @e[type=minecraft:marker,tag=${ns}_anchor,limit=1] run function ${ns}:iron_sleep_open`,
+    );
+  }
   files.push({
     path: `data/${ns}/${fnFolder}/tick.mcfunction`,
     content: tickLines.join('\n') + '\n',
     language: 'mcfunction',
-    summary: `Updates every game tick (${flushTicks}-tick flush cycle${config.clockMode === 'live_daytime' ? ' + daytime hands' : ''})`,
+    summary: isIron
+      ? `Runs clockwork sync${config.nightSleepReset ? ' + night sleep-reset shutter' : ''}`
+      : `Updates every game tick (${flushTicks}-tick flush cycle${config.clockMode === 'live_daytime' ? ' + daytime hands' : ''})`,
   });
+
+  if (isIron && blueprint.ironShutterCoords.length > 0) {
+    files.push({
+      path: `data/${ns}/${fnFolder}/iron_sleep_close.mcfunction`,
+      content: [
+        `# Blocks zombie sightline briefly at dusk so villagers enter beds`,
+        ...blueprint.ironShutterCoords.map((c) => `setblock ~${c.x} ~${c.y} ~${c.z} ${palette.pillar}`),
+      ].join('\n') + '\n',
+      language: 'mcfunction',
+      summary: 'Closes sightline shutters so villagers sleep and reset golem timer',
+    });
+    files.push({
+      path: `data/${ns}/${fnFolder}/iron_sleep_open.mcfunction`,
+      content: [
+        `# Re-opens zombie sightline after sleep reset to resume Iron Golem spawning`,
+        ...blueprint.ironShutterCoords.map((c) => `setblock ~${c.x} ~${c.y} ~${c.z} minecraft:air`),
+      ].join('\n') + '\n',
+      language: 'mcfunction',
+      summary: 'Re-opens sightline shutters to scare villagers and spawn golems',
+    });
+  }
 
   // 9. clock_update.mcfunction — actually redraws the 4 tower clock hands based on Minecraft's daytime!
   const clockHandBlock = palette.clockHand;
@@ -489,10 +539,10 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
   files.push({
     path: `data/${ns}/${fnFolder}/info.mcfunction`,
     content: [
-      `tellraw @a {"text":"[Clockwork Forge] Tower Spec","color":"gold","bold":true}`,
+      `tellraw @a {"text":"[Clockwork Forge] ${farmLabel}","color":"gold","bold":true}`,
       `tellraw @a {"text":"  Style: ${palette.name} | Version: ${ver.label}","color":"white"}`,
       `tellraw @a {"text":"  Dimensions: ${blueprint.bounds.width}x${blueprint.bounds.depth}x${blueprint.bounds.height} (${blueprint.stats.totalBlocks} blocks)","color":"white"}`,
-      `tellraw @a {"text":"  Spawning Tiers: ${config.spawnFloors} | Flush: every ${config.flushIntervalSec}s","color":"white"}`,
+      `tellraw @a {"text":"  ${isIron ? 'Villager Pods' : 'Spawning Tiers'}: ${config.spawnFloors} | Est. Rate: ~${blueprint.stats.estimatedRatesPerHour}/hr","color":"white"}`,
       laneSummary,
     ].join('\n') + '\n',
     language: 'mcfunction',
@@ -503,15 +553,18 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
   files.push({
     path: 'README.txt',
     content: [
-      `Clockwork Forge — Minecraft Mob Farming Clock Tower Datapack`,
+      `Clockwork Forge — ${farmLabel} Datapack`,
       `============================================================`,
       ``,
       `Target Version: ${ver.label} (pack_format ${ver.packFormat})`,
+      `Farm Type:      ${isIron ? 'Iron Golem Farm (Villager Scare Pods + Lava Blade)' : 'Darkroom Mob Farm (Water-Flushed Tiers)'}`,
       `Architecture:   ${palette.name}`,
       `Footprint:      ${blueprint.bounds.width} × ${blueprint.bounds.depth} × ${blueprint.bounds.height} blocks`,
       `Blocks Placed:  ${blueprint.stats.totalBlocks.toLocaleString()}`,
       `Sorter Lanes:   ${blueprint.stats.sorterLanes} + 1 ${config.overflowMode === 'lava_trash' ? 'Trash Incinerator' : 'Overflow Double Chest'}`,
-      `Flush Interval: Every ${config.flushIntervalSec} seconds`,
+      isIron
+        ? `Villager Pods:  ${config.spawnFloors} (${config.summonIronEntities ? 'pre-populated with 3 villagers + named zombie each' : 'empty pods ready for survival villagers'})`
+        : `Flush Interval: Every ${config.flushIntervalSec} seconds`,
       ``,
       `Installation`,
       `------------`,
@@ -531,20 +584,26 @@ export function generateDatapack(config: TowerConfig, blueprint: TowerBlueprint)
       `Useful Commands`,
       `---------------`,
       `  /function ${ns}:build          Construct the tower at your feet`,
-      `  /function ${ns}:flush_cycle    Trigger an immediate water flush & chime`,
+      ...(isIron && config.nightSleepReset
+        ? [
+            `  /function ${ns}:iron_sleep_close   Close zombie sightline shutters`,
+            `  /function ${ns}:iron_sleep_open    Open zombie sightline shutters`,
+          ]
+        : [`  /function ${ns}:flush_cycle    Trigger an immediate water flush & chime`]),
       `  /function ${ns}:clock_update   Sync clock hands to current daytime`,
       `  /function ${ns}:info           Print tower stats & lane order`,
       `  /function ${ns}:undo           Remove the tower cleanly`,
       ``,
-      `Survival Tip: Light up nearby caves and surface within 128 blocks`,
-      `or build 120 blocks above ocean level for maximum spawn rates.`,
+      isIron
+        ? `Iron Farm Tip: Keep the tower at least 64 blocks away from other beds/villages so villagers link cleanly to the tower pods.`
+        : `Survival Tip: Light up nearby caves and surface within 128 blocks or build 120 blocks above ocean level for maximum spawn rates.`,
     ].join('\n'),
     language: 'text',
     summary: 'Step-by-step installation guide and lane reference',
   });
 
   return {
-    zipName: `${ns}-mc${config.mcVersion}.zip`,
+    zipName: `${ns}-${isIron ? 'iron-' : ''}mc${config.mcVersion}.zip`,
     namespace: ns,
     packFormat: ver.packFormat,
     fnFolder,

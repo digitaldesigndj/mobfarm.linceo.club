@@ -84,6 +84,14 @@ export const BLOCK_VISUALS: Record<string, BlockVisualDef> = {
   'minecraft:redstone_wall_torch': { color: 0xff3b2f, secondaryColor: 0x6b4a2b, pattern: 'lamp', roughness: 0.45, metalness: 0.05, emissive: 0xff2a1f, emissiveIntensity: 1.25, shape: 'torch' },
   'minecraft:gray_carpet': { color: 0x555961, secondaryColor: 0x45484f, pattern: 'polished', roughness: 0.96, metalness: 0.0, shape: 'carpet' },
   'minecraft:lava_cauldron': { color: 0xeb5a17, secondaryColor: 0x2f3238, pattern: 'metal', roughness: 0.4, metalness: 0.3, emissive: 0xff5a12, emissiveIntensity: 1.0 },
+  'minecraft:lava': { color: 0xf0651a, secondaryColor: 0xffb336, pattern: 'lamp', roughness: 0.35, metalness: 0.0, emissive: 0xff5b0f, emissiveIntensity: 1.35, transparent: true, opacity: 0.88 },
+  'minecraft:smooth_stone': { color: 0x9ea2a6, secondaryColor: 0x82868a, pattern: 'polished', roughness: 0.78, metalness: 0.03 },
+  'minecraft:white_bed': { color: 0xdedad3, secondaryColor: 0x8f663c, pattern: 'wood', roughness: 0.88, metalness: 0.0, shape: 'slab' },
+  'minecraft:smithing_table': { color: 0x3b3d4a, secondaryColor: 0x6e472b, pattern: 'metal', roughness: 0.52, metalness: 0.45 },
+  'minecraft:composter': { color: 0x7c542f, secondaryColor: 0x52361c, pattern: 'wood', roughness: 0.9, metalness: 0.0 },
+  'minecraft:oak_wall_sign': { color: 0xa68456, secondaryColor: 0x785d38, pattern: 'wood', roughness: 0.86, metalness: 0.0, shape: 'carpet' },
+  'minecraft:spruce_fence_gate': { color: 0x735231, secondaryColor: 0x543a20, pattern: 'wood', roughness: 0.85, metalness: 0.0, shape: 'rod' },
+  'minecraft:poppy': { color: 0xcf2929, secondaryColor: 0x3a6e34, pattern: 'lamp', roughness: 0.85, metalness: 0.0, shape: 'torch' },
 
   // Transparent
   'minecraft:glass': { color: 0xcbe8f5, secondaryColor: 0xffffff, pattern: 'glass', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.32 },

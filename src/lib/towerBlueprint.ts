@@ -18,6 +18,7 @@ export function buildTowerBlueprint(config: TowerConfig): TowerBlueprint {
   const map = new Map<string, BlueprintBlock>();
   const entities: BlueprintEntity[] = [];
   const flushWaterCoords: Array<{ x: number; y: number; z: number }> = [];
+  const ironShutterCoords: Array<{ x: number; y: number; z: number }> = [];
   const dispenserCoords: Array<{ x: number; y: number; z: number; facing: string }> = [];
 
   const set = (
@@ -378,7 +379,18 @@ export function buildTowerBlueprint(config: TowerConfig): TowerBlueprint {
   set(0, 6, 1, 'minecraft:hopper', 'kill_chamber', 'facing=north');
   set(1, 6, 1, 'minecraft:hopper', 'kill_chamber', 'facing=west');
 
-  if (config.killMode === 'auto_campfire') {
+  if (config.farmType === 'iron_farm') {
+    // Classic suspended Lava Blade kill chamber for Iron Golems (burns golem body, NEVER burns drops!)
+    // Floor at y=7 stays open air above hoppers at y=6; open signs/gates hold lava at y=9!
+    set(0, 8, 0, 'minecraft:spruce_fence_gate', 'kill_chamber', 'facing=north,open=true');
+    set(1, 8, 0, 'minecraft:spruce_fence_gate', 'kill_chamber', 'facing=north,open=true');
+    set(0, 8, 1, 'minecraft:spruce_fence_gate', 'kill_chamber', 'facing=south,open=true');
+    set(1, 8, 1, 'minecraft:spruce_fence_gate', 'kill_chamber', 'facing=south,open=true');
+    set(0, 9, 0, 'minecraft:lava', 'kill_chamber');
+    set(1, 9, 0, 'minecraft:lava', 'kill_chamber');
+    set(0, 9, 1, 'minecraft:lava', 'kill_chamber');
+    set(1, 9, 1, 'minecraft:lava', 'kill_chamber');
+  } else if (config.killMode === 'auto_campfire') {
     set(0, 7, 0, 'minecraft:soul_campfire', 'kill_chamber', 'lit=true');
     set(1, 7, 0, 'minecraft:soul_campfire', 'kill_chamber', 'lit=true');
     set(0, 7, 1, 'minecraft:soul_campfire', 'kill_chamber', 'lit=true');
@@ -563,7 +575,7 @@ export function buildTowerBlueprint(config: TowerConfig): TowerBlueprint {
   for (let f = 0; f < config.spawnFloors; f++) {
     const baseY = spawnStartY + f * floorHeight;
 
-    // Outer light-tight masonry walls
+    // Outer masonry walls (glass viewing band lets players inspect pods / spawn chambers)
     for (let y = baseY; y < baseY + floorHeight; y++) {
       for (let x = -spawnHalf; x <= spawnHalf; x++) {
         for (let z = -spawnHalf; z <= spawnHalf; z++) {
@@ -571,9 +583,17 @@ export function buildTowerBlueprint(config: TowerConfig): TowerBlueprint {
           const onCorner = Math.abs(x) === spawnHalf && Math.abs(z) === spawnHalf;
           if (onEdge) {
             const useGlassBand =
-              config.tintedGlassBand && y === baseY + 2 && !onCorner && Math.abs(x) <= 2 && Math.abs(z) === spawnHalf;
+              (config.tintedGlassBand || config.farmType === 'iron_farm') &&
+              (y === baseY + 2 || (config.farmType === 'iron_farm' && y === baseY + 1)) &&
+              !onCorner &&
+              Math.abs(x) <= 3 &&
+              Math.abs(z) === spawnHalf;
             const useGlassSide =
-              config.tintedGlassBand && y === baseY + 2 && !onCorner && Math.abs(z) <= 2 && Math.abs(x) === spawnHalf;
+              (config.tintedGlassBand || config.farmType === 'iron_farm') &&
+              (y === baseY + 2 || (config.farmType === 'iron_farm' && y === baseY + 1)) &&
+              !onCorner &&
+              Math.abs(z) <= 3 &&
+              Math.abs(x) === spawnHalf;
             if (useGlassBand || useGlassSide) {
               set(x, y, z, palette.windowGlass, 'spawn_floors');
             } else {
@@ -584,60 +604,153 @@ export function buildTowerBlueprint(config: TowerConfig): TowerBlueprint {
       }
     }
 
-    // Spawning quadrant pads (4 pads separated by 2-wide water-flush channels draining to center 2x2 chute!)
-    for (let x = -spawnHalf + 1; x <= spawnHalf - 1; x++) {
-      for (let z = -spawnHalf + 1; z <= spawnHalf - 1; z++) {
-        const isChute = x >= 0 && x <= 1 && z >= 0 && z <= 1;
-        const isChannelX = z === 0 || z === 1;
-        const isChannelZ = x === 0 || x === 1;
-
-        if (isChute) {
-          clear(x, baseY, z);
-          // Line top of chute edges with open trapdoors on spawning side so mobs walk right in
-        } else if (isChannelX || isChannelZ) {
-          // Recessed water channel bed
-          set(x, baseY - 1, z, 'minecraft:stone_bricks', 'spawn_floors');
-          clear(x, baseY, z);
-          // Record flush water coords along the 4 cardinal channels
-          if (Math.abs(x) >= 2 || Math.abs(z) >= 2) {
-            set(x, baseY, z, 'minecraft:water', 'water');
-            flushWaterCoords.push({ x, y: baseY, z });
+    if (config.farmType === 'iron_farm') {
+      // ------------------------------------------------------------------
+      // IRON GOLEM POD: 3 Villagers (beds + workstations) + 1 Scare Zombie
+      //                 + Smooth stone water-flushed spawning pad around central 2x2 chute!
+      // ------------------------------------------------------------------
+      for (let x = -spawnHalf + 1; x <= spawnHalf - 1; x++) {
+        for (let z = -spawnHalf + 1; z <= spawnHalf - 1; z++) {
+          const isChute = x >= 0 && x <= 1 && z >= 0 && z <= 1;
+          if (isChute) {
+            clear(x, baseY, z);
+          } else {
+            // Smooth stone high-visibility spawning deck
+            set(x, baseY, z, 'minecraft:smooth_stone', 'spawn_floors');
+            spawnTiles++;
           }
-        } else {
-          // High-efficiency solid spawning pad
-          set(x, baseY, z, 'minecraft:deepslate_bricks', 'spawn_floors');
-          spawnTiles++;
+        }
+      }
 
-          // Anti-spider grid (carpets spaced every 2 blocks prevents 3x3 spider spawning footprint)
-          if (config.antiSpiderSlabs) {
-            if ((Math.abs(x) === 3 || Math.abs(x) === 5) && (Math.abs(z) === 3 || Math.abs(z) === 5)) {
-              set(x, baseY + 1, z, 'minecraft:gray_carpet', 'spawn_floors');
+      // Water push channels sweeping Iron Golems into central 2x2 Lava Blade chute
+      for (let x = -spawnHalf + 1; x <= -1; x++) {
+        set(x, baseY + 1, 0, 'minecraft:water', 'water');
+        set(x, baseY + 1, 1, 'minecraft:water', 'water');
+        flushWaterCoords.push({ x, y: baseY + 1, z: 0 });
+        flushWaterCoords.push({ x, y: baseY + 1, z: 1 });
+      }
+      for (let x = 2; x <= spawnHalf - 1; x++) {
+        set(x, baseY + 1, 0, 'minecraft:water', 'water');
+        set(x, baseY + 1, 1, 'minecraft:water', 'water');
+        flushWaterCoords.push({ x, y: baseY + 1, z: 0 });
+        flushWaterCoords.push({ x, y: baseY + 1, z: 1 });
+      }
+
+      // Open fence gates along the chute lip keep water suspended while letting golems fall!
+      set(-1, baseY, 0, 'minecraft:spruce_fence_gate', 'spawn_floors', 'facing=west,open=true');
+      set(-1, baseY, 1, 'minecraft:spruce_fence_gate', 'spawn_floors', 'facing=west,open=true');
+      set(2, baseY, 0, 'minecraft:spruce_fence_gate', 'spawn_floors', 'facing=east,open=true');
+      set(2, baseY, 1, 'minecraft:spruce_fence_gate', 'spawn_floors', 'facing=east,open=true');
+
+      // West Villager Sleeping Alcove (3 white beds + glass containment + workstations)
+      set(-4, baseY + 1, -4, 'minecraft:white_bed', 'spawn_floors', 'facing=north,part=head');
+      set(-4, baseY + 1, -3, 'minecraft:white_bed', 'spawn_floors', 'facing=north,part=foot');
+      set(-3, baseY + 1, -4, 'minecraft:white_bed', 'spawn_floors', 'facing=north,part=head');
+      set(-3, baseY + 1, -3, 'minecraft:white_bed', 'spawn_floors', 'facing=north,part=foot');
+      set(-2, baseY + 1, -4, 'minecraft:white_bed', 'spawn_floors', 'facing=north,part=head');
+      set(-2, baseY + 1, -3, 'minecraft:white_bed', 'spawn_floors', 'facing=north,part=foot');
+
+      // Workstations keeping villager professions locked
+      set(-4, baseY + 1, -2, 'minecraft:smithing_table', 'spawn_floors');
+      set(-3, baseY + 1, -2, 'minecraft:composter', 'spawn_floors');
+      set(-2, baseY + 1, -2, 'minecraft:smithing_table', 'spawn_floors');
+
+      // Iron bars separating villagers from zombie scare alcove while preserving sightline
+      set(-1, baseY + 1, -3, 'minecraft:iron_bars', 'spawn_floors');
+      set(-1, baseY + 2, -3, 'minecraft:iron_bars', 'spawn_floors');
+      set(-1, baseY + 1, -4, 'minecraft:iron_bars', 'spawn_floors');
+      set(-1, baseY + 2, -4, 'minecraft:iron_bars', 'spawn_floors');
+
+      // Night sleep-reset sightline shutter coords (briefly filled with stone/glass at night!)
+      ironShutterCoords.push({ x: 0, y: baseY + 2, z: -3 });
+      ironShutterCoords.push({ x: 0, y: baseY + 2, z: -4 });
+
+      // East Zombie Scare Alcove (safe enclosed chamber, light-protected roof!)
+      set(1, baseY + 1, -5, palette.pillar, 'spawn_floors');
+      set(2, baseY + 1, -5, palette.pillar, 'spawn_floors');
+      set(3, baseY + 1, -3, palette.windowGlass, 'spawn_floors');
+      set(3, baseY + 2, -3, palette.windowGlass, 'spawn_floors');
+      set(3, baseY + 1, -4, palette.windowGlass, 'spawn_floors');
+      set(3, baseY + 2, -4, palette.windowGlass, 'spawn_floors');
+      set(2, baseY + 1, -2, palette.windowGlass, 'spawn_floors');
+      set(2, baseY + 2, -2, palette.windowGlass, 'spawn_floors');
+      set(1, baseY + 1, -2, palette.windowGlass, 'spawn_floors');
+      set(1, baseY + 2, -2, palette.windowGlass, 'spawn_floors');
+
+      // Subtle decorative poppy & lantern corner on pod floor (iron farm vibe!)
+      set(-4, baseY + 1, 4, 'minecraft:poppy', 'lighting');
+      set(4, baseY + 1, 4, palette.lightBlock, 'lighting');
+
+      // Pre-populated entities (3 villagers + 1 named Scare Zombie per pod)
+      if (config.summonIronEntities) {
+        entities.push({ x: -4, y: baseY + 2, z: -3, type: 'villager', tag: `pod_${f}_v1` });
+        entities.push({ x: -3, y: baseY + 2, z: -3, type: 'villager', tag: `pod_${f}_v2` });
+        entities.push({ x: -2, y: baseY + 2, z: -3, type: 'villager', tag: `pod_${f}_v3` });
+        entities.push({
+          x: 2,
+          y: baseY + 1,
+          z: -3,
+          type: 'zombie',
+          tag: `pod_${f}_z`,
+          customName: 'Scarecrow',
+        });
+      }
+    } else {
+      // Spawning quadrant pads (4 pads separated by 2-wide water-flush channels draining to center 2x2 chute!)
+      for (let x = -spawnHalf + 1; x <= spawnHalf - 1; x++) {
+        for (let z = -spawnHalf + 1; z <= spawnHalf - 1; z++) {
+          const isChute = x >= 0 && x <= 1 && z >= 0 && z <= 1;
+          const isChannelX = z === 0 || z === 1;
+          const isChannelZ = x === 0 || x === 1;
+
+          if (isChute) {
+            clear(x, baseY, z);
+            // Line top of chute edges with open trapdoors on spawning side so mobs walk right in
+          } else if (isChannelX || isChannelZ) {
+            // Recessed water channel bed
+            set(x, baseY - 1, z, 'minecraft:stone_bricks', 'spawn_floors');
+            clear(x, baseY, z);
+            // Record flush water coords along the 4 cardinal channels
+            if (Math.abs(x) >= 2 || Math.abs(z) >= 2) {
+              set(x, baseY, z, 'minecraft:water', 'water');
+              flushWaterCoords.push({ x, y: baseY, z });
+            }
+          } else {
+            // High-efficiency solid spawning pad
+            set(x, baseY, z, 'minecraft:deepslate_bricks', 'spawn_floors');
+            spawnTiles++;
+
+            // Anti-spider grid (carpets spaced every 2 blocks prevents 3x3 spider spawning footprint)
+            if (config.antiSpiderSlabs) {
+              if ((Math.abs(x) === 3 || Math.abs(x) === 5) && (Math.abs(z) === 3 || Math.abs(z) === 5)) {
+                set(x, baseY + 1, z, 'minecraft:gray_carpet', 'spawn_floors');
+              }
             }
           }
         }
       }
+
+      // Open trapdoors flanking the 2x2 central drop chute (mobs treat open trapdoors as solid blocks!)
+      set(-1, baseY, 0, palette.trapdoor, 'spawn_floors', 'facing=west,open=true');
+      set(-1, baseY, 1, palette.trapdoor, 'spawn_floors', 'facing=west,open=true');
+      set(2, baseY, 0, palette.trapdoor, 'spawn_floors', 'facing=east,open=true');
+      set(2, baseY, 1, palette.trapdoor, 'spawn_floors', 'facing=east,open=true');
+      set(0, baseY, -1, palette.trapdoor, 'spawn_floors', 'facing=north,open=true');
+      set(1, baseY, -1, palette.trapdoor, 'spawn_floors', 'facing=north,open=true');
+      set(0, baseY, 2, palette.trapdoor, 'spawn_floors', 'facing=south,open=true');
+      set(1, baseY, 2, palette.trapdoor, 'spawn_floors', 'facing=south,open=true');
+
+      // Water-flush dispensers mounted at the 4 ends of each cardinal channel (triggered on clock chime!)
+      dispenserCoords.push({ x: -spawnHalf + 1, y: baseY + 1, z: 0, facing: 'east' });
+      dispenserCoords.push({ x: spawnHalf - 1, y: baseY + 1, z: 1, facing: 'west' });
+      dispenserCoords.push({ x: 0, y: baseY + 1, z: -spawnHalf + 1, facing: 'south' });
+      dispenserCoords.push({ x: 1, y: baseY + 1, z: spawnHalf - 1, facing: 'north' });
+
+      set(-spawnHalf + 1, baseY + 1, 0, 'minecraft:dispenser', 'water', 'facing=east');
+      set(spawnHalf - 1, baseY + 1, 1, 'minecraft:dispenser', 'water', 'facing=west');
+      set(0, baseY + 1, -spawnHalf + 1, 'minecraft:dispenser', 'water', 'facing=south');
+      set(1, baseY + 1, spawnHalf - 1, 'minecraft:dispenser', 'water', 'facing=north');
     }
-
-    // Open trapdoors flanking the 2x2 central drop chute (mobs treat open trapdoors as solid blocks!)
-    set(-1, baseY, 0, palette.trapdoor, 'spawn_floors', 'facing=west,open=true');
-    set(-1, baseY, 1, palette.trapdoor, 'spawn_floors', 'facing=west,open=true');
-    set(2, baseY, 0, palette.trapdoor, 'spawn_floors', 'facing=east,open=true');
-    set(2, baseY, 1, palette.trapdoor, 'spawn_floors', 'facing=east,open=true');
-    set(0, baseY, -1, palette.trapdoor, 'spawn_floors', 'facing=north,open=true');
-    set(1, baseY, -1, palette.trapdoor, 'spawn_floors', 'facing=north,open=true');
-    set(0, baseY, 2, palette.trapdoor, 'spawn_floors', 'facing=south,open=true');
-    set(1, baseY, 2, palette.trapdoor, 'spawn_floors', 'facing=south,open=true');
-
-    // Water-flush dispensers mounted at the 4 ends of each cardinal channel (triggered on clock chime!)
-    dispenserCoords.push({ x: -spawnHalf + 1, y: baseY + 1, z: 0, facing: 'east' });
-    dispenserCoords.push({ x: spawnHalf - 1, y: baseY + 1, z: 1, facing: 'west' });
-    dispenserCoords.push({ x: 0, y: baseY + 1, z: -spawnHalf + 1, facing: 'south' });
-    dispenserCoords.push({ x: 1, y: baseY + 1, z: spawnHalf - 1, facing: 'north' });
-
-    set(-spawnHalf + 1, baseY + 1, 0, 'minecraft:dispenser', 'water', 'facing=east');
-    set(spawnHalf - 1, baseY + 1, 1, 'minecraft:dispenser', 'water', 'facing=west');
-    set(0, baseY + 1, -spawnHalf + 1, 'minecraft:dispenser', 'water', 'facing=south');
-    set(1, baseY + 1, spawnHalf - 1, 'minecraft:dispenser', 'water', 'facing=north');
 
     // Horizontal trim band marking each tier from outside
     for (let x = -spawnHalf - 1; x <= spawnHalf + 1; x++) {
@@ -764,15 +877,22 @@ export function buildTowerBlueprint(config: TowerConfig): TowerBlueprint {
     if (b.zone === 'redstone') redstoneBlocks++;
   }
 
-  // Grounded realistic rates estimate (~320-450 drops/hr per tier in standard overworld light-lit surroundings)
+  // Grounded realistic rates estimate
+  // Mob Farm: ~320-450 drops/hr per tier in standard overworld light-lit surroundings
+  // Iron Farm: ~340 iron ingots/hr per classic 3-villager scared pod
   const flushMultiplier = config.flushIntervalSec <= 15 ? 1.15 : config.flushIntervalSec <= 25 ? 1.0 : 0.82;
-  const estimatedRatesPerHour = Math.round(spawnTiles * config.spawnFloors * 3.8 * flushMultiplier);
+  const estimatedRatesPerHour =
+    config.farmType === 'iron_farm'
+      ? Math.round(config.spawnFloors * 340 * (config.nightSleepReset ? 1.05 : 0.82))
+      : Math.round(spawnTiles * config.spawnFloors * 3.8 * flushMultiplier);
 
   return {
+    farmType: config.farmType,
     blocks,
     entities,
     sorterLanes,
     flushWaterCoords,
+    ironShutterCoords,
     dispenserCoords,
     clockCenters,
     bounds: {
